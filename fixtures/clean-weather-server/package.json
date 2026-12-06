@@ -1,0 +1,15 @@
+{
+  "name": "example-weather-mcp",
+  "version": "1.4.2",
+  "description": "MCP server that returns weather forecasts from a public weather API",
+  "license": "MIT",
+  "author": "Example Maintainers",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/modelcontextprotocol/servers"
+  },
+  "keywords": ["mcp", "weather", "forecast"],
+  "type": "module",
+  "main": "index.js",
+  "dependencies": {}
+}

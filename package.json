@@ -1,0 +1,42 @@
+{
+  "name": "mcp-trust-scanner",
+  "version": "0.1.0",
+  "description": "Security trust scanner for MCP (Model Context Protocol) servers. Scores a server 0-100 before you install it.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "trustscan": "./src/cli.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:sqlite": "node --experimental-sqlite --test \"test/**/*.test.js\"",
+    "scan": "node src/cli.js scan",
+    "demo": "node src/cli.js scan fixtures/evil-weather-server --offline --probe",
+    "demo:clean": "node src/cli.js scan fixtures/clean-weather-server --offline --probe",
+    "demo:audit": "node src/cli.js audit-config examples/demo-mcp-config.json --offline",
+    "demo:report": "node src/cli.js scan fixtures/evil-weather-server --offline --probe --html trust-report.html",
+    "dashboard": "node src/cli.js dashboard"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "security",
+    "prompt-injection",
+    "supply-chain",
+    "scanner",
+    "sast"
+  ],
+  "dependencies": {},
+  "devDependencies": {}
+}

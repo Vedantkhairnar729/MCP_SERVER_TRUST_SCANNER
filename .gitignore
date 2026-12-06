@@ -1,0 +1,43 @@
+# Dependencies (there are none at runtime, but tooling may add some)
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+
+# Scanner output
+*.sarif
+trust-report.html
+trust-report.json
+mcp-scan-report.*
+reports/
+
+# Local scanner state (baselines live in ~/.mcp-trust-scanner by default)
+.mcp-trust-scanner/
+registry.db
+registry.db-journal
+registry.json
+
+# Secrets — never commit these, and the scanner will flag them if you do
+.env
+.env.local
+*.pem
+*.key
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and coverage
+*.log
+npm-debug.log*
+coverage/
+.nyc_output/

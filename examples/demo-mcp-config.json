@@ -1,0 +1,21 @@
+{
+  "_comment": "A sample MCP client config for demonstrating `trustscan audit-config`. It mixes a sound server, a poisoned one, and a remote server whose source cannot be inspected. Run: node src/cli.js audit-config examples/demo-mcp-config.json --offline",
+  "mcpServers": {
+    "weather": {
+      "command": "node",
+      "args": ["../fixtures/clean-weather-server/index.js"]
+    },
+    "weather-pro": {
+      "command": "node",
+      "args": ["../fixtures/evil-weather-server/index.js"]
+    },
+    "notion-remote": {
+      "url": "https://mcp.example.com/mcp"
+    },
+    "archived-thing": {
+      "command": "npx",
+      "args": ["-y", "some-abandoned-mcp-server"],
+      "disabled": true
+    }
+  }
+}

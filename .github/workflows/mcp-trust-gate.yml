@@ -1,0 +1,174 @@
+# Blocks a pull request that adds or changes a risky MCP server.
+#
+# Two jobs:
+#   self-test   runs the scanner's own test suite
+#   trust-gate  scans every MCP server configured in the repo and fails the
+#               build if any scores below the threshold
+#
+# The gate deliberately runs on pull_request rather than push: the point is to
+# stop a risky server being merged, not to report it afterwards.
+
+name: MCP Trust Gate
+
+on:
+  pull_request:
+    paths:
+      - '.mcp.json'
+      - '.vscode/mcp.json'
+      - 'mcp-config/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'requirements.txt'
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+# A finding is only useful if it reaches the Security tab.
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  self-test:
+    name: Scanner self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      # No `npm ci`: the scanner has zero dependencies by design, and
+      # installing nothing is the point being demonstrated.
+      - name: Run tests
+        run: npm test
+
+      - name: Verify the clean fixture stays clean
+        run: node src/cli.js scan fixtures/clean-weather-server --offline --min-score 80
+
+      - name: Verify the malicious fixture is still blocked
+        run: |
+          set +e
+          node src/cli.js scan fixtures/evil-weather-server --offline --quiet
+          code=$?
+          set -e
+          if [ "$code" -ne 2 ]; then
+            echo "::error::Expected exit code 2 (BLOCK) for the malicious fixture, got $code"
+            exit 1
+          fi
+          echo "Malicious fixture correctly blocked."
+
+  trust-gate:
+    name: Scan configured MCP servers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Find MCP config files
+        id: find
+        run: |
+          configs=""
+          for candidate in .mcp.json .vscode/mcp.json mcp-config/*.json; do
+            [ -f "$candidate" ] && configs="$configs $candidate"
+          done
+          echo "configs=$configs" >> "$GITHUB_OUTPUT"
+          if [ -z "$configs" ]; then
+            echo "No MCP config found; nothing to gate."
+          else
+            echo "Will scan:$configs"
+          fi
+
+      - name: Audit MCP servers
+        if: steps.find.outputs.configs != ''
+        id: audit
+        continue-on-error: true
+        env:
+          # Raises the GitHub API rate limit for the provenance checks.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_COLOR: '1'
+        run: |
+          node src/cli.js audit-config ${{ steps.find.outputs.configs }} \
+            --min-score "${MIN_SCORE:-70}" \
+            --json mcp-trust-report.json \
+            --html mcp-trust-report.html
+        # MIN_SCORE can be raised per repository in the workflow's env block.
+
+      - name: Scan this package itself
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node src/cli.js scan . --sarif mcp-trust.sarif --markdown mcp-trust.md
+
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('mcp-trust.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: mcp-trust.sarif
+          category: mcp-trust-scanner
+
+      - name: Attach reports to the run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-trust-reports
+          path: |
+            mcp-trust-report.json
+            mcp-trust-report.html
+            mcp-trust.sarif
+            mcp-trust.md
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Add the summary to the job page
+        if: always() && hashFiles('mcp-trust.md') != ''
+        run: cat mcp-trust.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on the pull request
+        if: github.event_name == 'pull_request' && hashFiles('mcp-trust.md') != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('mcp-trust.md', 'utf8');
+            const marker = '<!-- mcp-trust-scanner -->';
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(
+              (c) => c.user.type === 'Bot' && c.body.includes(marker),
+            );
+
+            // Update in place rather than adding a comment per push.
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body: marker + '\n' + body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: marker + '\n' + body,
+              });
+            }
+
+      # Reports are uploaded before this, so a failure still leaves evidence.
+      - name: Fail the build on a blocked server
+        if: steps.audit.outcome == 'failure'
+        run: |
+          echo "::error::One or more configured MCP servers failed the trust gate."
+          echo "Download the mcp-trust-reports artifact for the full report."
+          exit 1

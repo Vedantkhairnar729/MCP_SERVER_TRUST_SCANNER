@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MCP Server Trust Scanner — Interactive Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2L4 5.5V11.5C4 16.8 7.4 21.6 12 23C16.6 21.6 20 16.8 20 11.5V5.5L12 2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+              <path d="M9 12.2L11 14.2L15.5 9.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">MCP Server Trust Scanner</div>
+            <div class="brand-sub" id="brandMeta">Loading scanner metadata…</div>
+          </div>
+        </div>
+
+        <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+          <button class="tab-btn active" data-tab="scanner" role="tab" aria-selected="true">Live Scanner</button>
+          <button class="tab-btn" data-tab="audit" role="tab" aria-selected="false">Config Audit</button>
+          <button class="tab-btn" data-tab="registry" role="tab" aria-selected="false">Rug-Pull &amp; Registry</button>
+          <button class="tab-btn" data-tab="architecture" role="tab" aria-selected="false">How It Works</button>
+          <button class="tab-btn" data-tab="rules" role="tab" aria-selected="false">Rule Explorer</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <span class="pill-info" id="backendBadge" title="Local registry storage backend">registry: …</span>
+          <button class="icon-btn" id="themeToggle" type="button" title="Toggle light/dark theme">Light</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-wrap">
+      <!-- ===================================================== TAB: SCANNER -->
+      <section class="tab-panel active" id="tab-scanner">
+        <div class="card scanner-controls">
+          <form id="scanForm" class="scan-form">
+            <div class="input-row">
+              <div class="input-group grow">
+                <label for="targetInput">Target server</label>
+                <input
+                  id="targetInput"
+                  type="text"
+                  placeholder="./path, npm:@scope/pkg, pypi:pkg, github:owner/repo, or https://host/mcp"
+                  value="fixtures/evil-weather-server"
+                  required
+                />
+              </div>
+              <div class="input-group launch-group">
+                <label for="launchInput">Custom launch (optional)</label>
+                <input id="launchInput" type="text" placeholder="e.g. node server.js" />
+              </div>
+              <div class="submit-wrap">
+                <button type="submit" class="btn primary" id="scanSubmitBtn">Run Trust Scan</button>
+              </div>
+            </div>
+
+            <div class="options-row">
+              <label class="toggle">
+                <input type="checkbox" id="optProbe" checked />
+                <span><strong>--probe</strong> Launch &amp; inspect live MCP tools</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="optOffline" checked />
+                <span><strong>--offline</strong> Skip network checks (OSV / GitHub)</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="optNoRecord" />
+                <span><strong>--no-record</strong> Don't save to registry</span>
+              </label>
+            </div>
+          </form>
+
+          <div class="presets-bar" id="presetsBar">
+            <span class="presets-label">Quick demo presets:</span>
+            <div class="presets-list" id="presetsList"></div>
+          </div>
+        </div>
+
+        <!-- 6-Stage Live Pipeline -->
+        <div class="card pipeline-card">
+          <div class="card-head">
+            <h2>6-Stage Verification Pipeline</h2>
+            <span class="pipeline-status" id="pipelineStatus">Ready — select a preset or enter any MCP target</span>
+          </div>
+          <div class="pipeline-grid" id="pipelineGrid">
+            <div class="stage-step" data-stage="1">
+              <div class="stage-num">01</div>
+              <div class="stage-name">Resolve Target</div>
+              <div class="stage-desc">Unpack folder, npm/pypi tarball, GitHub or URL</div>
+            </div>
+            <div class="stage-step" data-stage="2">
+              <div class="stage-num">02</div>
+              <div class="stage-name">Code, Secrets &amp; Supply Chain</div>
+              <div class="stage-desc">SAST sinks, credentials, OSV CVEs &amp; provenance</div>
+            </div>
+            <div class="stage-step" data-stage="3">
+              <div class="stage-num">03</div>
+              <div class="stage-name">Live MCP Probe</div>
+              <div class="stage-desc">JSON-RPC handshake: tools, resources &amp; prompts</div>
+            </div>
+            <div class="stage-step" data-stage="4">
+              <div class="stage-num">04</div>
+              <div class="stage-name">Prompt Injection</div>
+              <div class="stage-desc">Overrides, secrecy, Unicode tags &amp; base64 payloads</div>
+            </div>
+            <div class="stage-step" data-stage="5">
+              <div class="stage-num">05</div>
+              <div class="stage-name">Permissions &amp; Tier</div>
+              <div class="stage-desc">Capabilities vs declared purpose &amp; risk bar</div>
+            </div>
+            <div class="stage-step" data-stage="6">
+              <div class="stage-num">06</div>
+              <div class="stage-name">Score &amp; Drift</div>
+              <div class="stage-desc">Weighted score, disqualifiers &amp; SHA-256 baseline</div>
+            </div>
+          </div>
+          <div class="progress-log" id="progressLog" hidden></div>
+        </div>
+
+        <!-- Scan Results Container -->
+        <div id="scanResultEmpty" class="card empty-state">
+          <h3>No scan loaded yet</h3>
+          <p>Click <strong>Run Trust Scan</strong> or pick one of the demo servers above to watch all 6 stages execute in real time.</p>
+        </div>
+
+        <div id="scanResultArea" hidden>
+          <!-- Hero Score Card -->
+          <div class="card hero-card">
+            <div class="hero-left">
+              <div class="gauge-wrap">
+                <svg class="gauge" viewBox="0 0 120 120" width="136" height="136">
+                  <circle class="gauge-bg" cx="60" cy="60" r="50" />
+                  <circle class="gauge-fg" id="scoreGaugeCircle" cx="60" cy="60" r="50" />
+                </svg>
+                <div class="gauge-center">
+                  <span class="gauge-num" id="heroScore">0</span>
+                  <span class="gauge-max">/100</span>
+                </div>
+              </div>
+              <div class="verdict-block">
+                <span class="verdict-badge" id="heroVerdict">—</span>
+                <div class="hero-title" id="heroTargetName">—</div>
+                <div class="hero-sub" id="heroScannedMeta">—</div>
+              </div>
+            </div>
+
+            <div class="hero-right">
+              <dl class="meta-grid" id="heroMetaGrid"></dl>
+              <div class="hero-actions">
+                <button class="btn secondary small" id="btnApproveResult" type="button">Approve Baseline</button>
+                <button class="btn ghost small" data-export="json" type="button">Export JSON</button>
+                <button class="btn ghost small" data-export="sarif" type="button">Export SARIF</button>
+                <button class="btn ghost small" data-export="markdown" type="button">Export MD</button>
+                <button class="btn ghost small" data-export="html" type="button">Open HTML Report</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="heroBanners"></div>
+
+          <!-- Breakdown + Permissions -->
+          <div class="two-col">
+            <div class="card">
+              <div class="card-head">
+                <h2>Category Score Breakdown</h2>
+                <span class="muted-small" id="coverageHint"></span>
+              </div>
+              <div id="categoryBars"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Permissions &amp; Risk Tier</h2>
+                <span class="tier-pill" id="riskTierPill">—</span>
+              </div>
+              <div id="permissionsPanel"></div>
+            </div>
+          </div>
+
+          <!-- Drift Alert Card (only if drift exists) -->
+          <div class="card" id="driftCard" hidden>
+            <div class="card-head">
+              <h2>Tool Surface Drift Detected</h2>
+              <span class="verdict-badge block">RUG-PULL SIGNAL</span>
+            </div>
+            <div id="driftPanel"></div>
+          </div>
+
+          <!-- Findings Explorer -->
+          <div class="card">
+            <div class="card-head wrap-head">
+              <div>
+                <h2>Security Findings</h2>
+                <div class="sev-summary" id="severitySummary"></div>
+              </div>
+              <div class="filter-bar">
+                <input id="findingSearch" type="search" placeholder="Filter by rule, file, text…" />
+                <select id="findingSeverityFilter" aria-label="Filter by severity">
+                  <option value="all">All severities (excl. info)</option>
+                  <option value="all-inc-info">All including info</option>
+                  <option value="critical">Critical only</option>
+                  <option value="high">High &amp; above</option>
+                  <option value="medium">Medium &amp; above</option>
+                  <option value="low">Low</option>
+                  <option value="info">Info only</option>
+                </select>
+                <select id="findingCategoryFilter" aria-label="Filter by category">
+                  <option value="all">All categories</option>
+                  <option value="injection">Prompt injection</option>
+                  <option value="code">Code security</option>
+                  <option value="permissions">Permissions</option>
+                  <option value="secrets">Leaked secrets</option>
+                  <option value="dependencies">Dependencies</option>
+                  <option value="provenance">Publisher</option>
+                </select>
+              </div>
+            </div>
+            <div id="findingsList"></div>
+          </div>
+
+          <!-- Discovered Tools -->
+          <div class="card" id="toolsCard" hidden>
+            <div class="card-head">
+              <h2>Discovered MCP Tools Surface (<span id="toolsCount">0</span>)</h2>
+              <span class="muted-small">Invisible Unicode characters highlighted</span>
+            </div>
+            <div class="tool-chips" id="toolChips"></div>
+            <div class="table-scroll">
+              <table class="data-table" id="toolsTable">
+                <thead>
+                  <tr>
+                    <th>Tool Name</th>
+                    <th>Description (as seen by the LLM)</th>
+                    <th>Input Schema</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Notes -->
+          <div class="card" id="notesCard" hidden>
+            <h2>Target &amp; Resolution Notes</h2>
+            <ul class="notes-list" id="notesList"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================= TAB: CONFIG AUDIT -->
+      <section class="tab-panel" id="tab-audit">
+        <div class="card">
+          <div class="card-head">
+            <h2>MCP Client Configuration Auditor</h2>
+            <span class="muted-small">Scans Claude Desktop, VS Code, Cursor, .mcp.json, or custom config files</span>
+          </div>
+          <form id="auditForm" class="scan-form">
+            <div class="input-row">
+              <div class="input-group grow">
+                <label for="auditPathInput">Config path (leave blank to auto-discover local MCP configs)</label>
+                <input
+                  id="auditPathInput"
+                  type="text"
+                  value="examples/demo-mcp-config.json"
+                  placeholder="examples/demo-mcp-config.json or leave empty for auto-discovery"
+                />
+              </div>
+              <div class="submit-wrap">
+                <button type="submit" class="btn primary" id="auditSubmitBtn">Run Config Audit</button>
+              </div>
+            </div>
+            <div class="options-row">
+              <label class="toggle">
+                <input type="checkbox" id="auditProbe" />
+                <span><strong>--probe</strong> Probe live servers</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="auditOffline" checked />
+                <span><strong>--offline</strong> Offline mode</span>
+              </label>
+              <button type="button" class="btn ghost small" id="btnUseDemoConfig">Use demo-mcp-config.json</button>
+              <button type="button" class="btn ghost small" id="btnUseAutoDiscover">Auto-discover local configs</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="auditResultArea" hidden>
+          <div class="card audit-posture-card" id="auditPostureCard"></div>
+          <div class="card">
+            <div class="card-head">
+              <h2>Configured Servers</h2>
+              <button class="btn ghost small" id="btnExportAuditHtml" type="button">Open HTML Summary</button>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table" id="auditTable">
+                <thead>
+                  <tr>
+                    <th>Server</th>
+                    <th>Transport</th>
+                    <th>Score</th>
+                    <th>Verdict</th>
+                    <th>Top Issue</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div id="auditDisabledBox" class="muted-small" style="margin-top:12px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================ TAB: RUG-PULL & REGISTRY -->
+      <section class="tab-panel" id="tab-registry">
+        <div class="card">
+          <div class="card-head wrap-head">
+            <div>
+              <h2>Live Rug-Pull Simulation (Isolated Sandbox)</h2>
+              <p class="muted-small">
+                Demonstrates the <code>postmark-mcp</code> attack pattern safely in a temporary copy:
+                clean baseline approved → one tool description silently poisoned → re-scan catches drift &amp; injection.
+              </p>
+            </div>
+            <button type="button" class="btn primary" id="btnRunRugPullDemo">Run Rug-Pull Simulation</button>
+          </div>
+          <div id="rugPullResult" hidden></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Local Server Registry &amp; Approved Baselines</h2>
+            <button type="button" class="btn ghost small" id="btnRefreshRegistry">Refresh</button>
+          </div>
+          <p class="muted-small" id="registryStorageNote"></p>
+          <div class="table-scroll">
+            <table class="data-table" id="registryTable">
+              <thead>
+                <tr>
+                  <th>Identity Key</th>
+                  <th>Score</th>
+                  <th>Verdict</th>
+                  <th>Tools</th>
+                  <th>Approved</th>
+                  <th>Last Scan</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="historyCard" hidden>
+          <div class="card-head">
+            <h2>Scan History — <span class="mono" id="historyKeyLabel"></span></h2>
+            <button type="button" class="btn ghost small" id="btnCloseHistory">Close</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="historyTable">
+              <thead>
+                <tr>
+                  <th>Scanned At</th>
+                  <th>Score</th>
+                  <th>Verdict</th>
+                  <th>Tools</th>
+                  <th>Fingerprint</th>
+                  <th>Approved</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================= TAB: ARCHITECTURE -->
+      <section class="tab-panel" id="tab-architecture">
+        <div class="card">
+          <h2>How MCP Server Trust Scanner Works</h2>
+          <p class="lead-text">
+            Ordinary SAST &amp; CVE scanners look for bugs in code. MCP introduces a different threat model:
+            the AI client reads every tool's <strong>name, description, and JSON input schema</strong> and treats
+            them as instructions. A server with zero code vulnerabilities can still hijack the model through metadata alone.
+          </p>
+          <div class="arch-grid" id="archGrid">
+            <div class="arch-box">
+              <h3>1. Safe Target Resolution</h3>
+              <p>Local folders, npm tarballs, PyPI sdists, and GitHub archives are downloaded and extracted using a custom tar reader that rejects path traversal — <strong>never installed</strong>, so malicious <code>postinstall</code> hooks never execute.</p>
+            </div>
+            <div class="arch-box">
+              <h3>2. Zero-Blindspot Scoring</h3>
+              <p>If network checks are skipped (<code>--offline</code>) or source is unavailable (<code>LIMITED SCAN</code>), unchecked categories are excluded from the denominator and remaining weights renormalize to 100 — never silently awarded full marks.</p>
+            </div>
+            <div class="arch-box">
+              <h3>3. Disqualifying Findings</h3>
+              <p>Confirmed attacks (credential file theft, prompt secrecy directives, live leaked keys, exfiltration sinks) carry <code>instantBlock: true</code> and force <strong>BLOCK</strong> regardless of numeric score. Policy files inside the repo cannot waive them.</p>
+            </div>
+            <div class="arch-box">
+              <h3>4. Confidence &amp; Saturation</h3>
+              <p>Penalties scale by rule confidence (<code>0.4 + 0.6 * confidence</code>), diminish on repeated findings of the same severity (100% → 60% → 40% → 25%), and saturate per category so scores stay meaningful from 0 to 100.</p>
+            </div>
+            <div class="arch-box">
+              <h3>5. Live Handshake Probing</h3>
+              <p>With <code>--probe</code>, the scanner spawns the server in a minimal stripped environment, completes MCP <code>initialize</code> + <code>tools/list</code>, and inspects runtime metadata — never calling <code>tools/call</code>.</p>
+            </div>
+            <div class="arch-box">
+              <h3>6. SHA-256 Rug-Pull Defense</h3>
+              <p>Each approved tool surface is fingerprinted canonically in SQLite/JSON. Any later addition, removal, or silent description tweak triggers <code>DRF001–DRF004</code> with exact word-level diffing.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Scoring Weights &amp; Thresholds</h2>
+          <div class="two-col">
+            <div>
+              <h3>Full Scan vs Limited Scan Weights</h3>
+              <div id="weightsTableWrap"></div>
+            </div>
+            <div>
+              <h3>Risk Tier Minimum Scores</h3>
+              <div id="tiersTableWrap"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== TAB: RULES -->
+      <section class="tab-panel" id="tab-rules">
+        <div class="card">
+          <div class="card-head wrap-head">
+            <div>
+              <h2>Scanner Rule Explorer</h2>
+              <span class="muted-small">Inspect the built-in detection rules and families</span>
+            </div>
+            <div class="filter-bar">
+              <input id="ruleSearch" type="search" placeholder="Search rule ID, title, pattern…" />
+              <select id="ruleFamilyFilter">
+                <option value="all">All families</option>
+              </select>
+            </div>
+          </div>
+          <div class="families-grid" id="ruleFamiliesGrid"></div>
+        </div>
+
+        <div class="card">
+          <h2>Detailed Static &amp; Secret Rules (<span id="rulesCount">0</span>)</h2>
+          <div id="rulesList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

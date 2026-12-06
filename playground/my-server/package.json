@@ -1,0 +1,19 @@
+﻿{
+  "name": "my-notes-mcp",
+  "version": "1.0.0",
+  "description": "MCP server that stores and retrieves short text notes",
+  "license": "MIT",
+  "author": "Your Name",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/modelcontextprotocol/servers"
+  },
+  "keywords": ["mcp", "notes", "memory"],
+  "type": "module",
+  "main": "index.js",
+  "dependencies": {}
+}
+
+
+
+

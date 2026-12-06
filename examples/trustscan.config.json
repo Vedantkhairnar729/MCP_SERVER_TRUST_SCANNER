@@ -1,0 +1,56 @@
+{
+  "_comment": [
+    "Per-project policy. Drop this file (without the _comment keys) in the root",
+    "of a repository being scanned and the scanner will pick it up.",
+    "",
+    "Every value here is optional. Anything omitted uses the default in",
+    "src/config.js."
+  ],
+
+  "_comment_weights": [
+    "Category weights. Must be meaningful relative to each other; they are",
+    "normalised to total 100 after unavailable categories are excluded.",
+    "Raise injection if your main concern is a poisoned description; raise",
+    "secrets if you have been burned by a committed key."
+  ],
+  "weights": {
+    "injection": 35,
+    "code": 20,
+    "permissions": 15,
+    "secrets": 15,
+    "dependencies": 10,
+    "provenance": 5
+  },
+
+  "_comment_thresholds": [
+    "Verdict boundaries. Raising 'trusted' makes the gate stricter for",
+    "everything; the per-tier minimums in src/config.js already hold",
+    "high-risk servers to a higher bar than low-risk ones."
+  ],
+  "thresholds": {
+    "trusted": 85,
+    "caution": 55
+  },
+
+  "_comment_minScore": "Score below which CI should fail, when --min-score is not passed.",
+  "minScore": 70,
+
+  "_comment_allowRules": [
+    "Rule ids to downgrade to informational for this project.",
+    "Use this for a finding you have reviewed and accepted — not as a way to",
+    "make a report look clean. Each entry deserves a comment saying why."
+  ],
+  "allowRules": [
+    "SEC022",
+    "PRV028"
+  ],
+
+  "_comment_allowPaths": [
+    "Path prefixes to skip. Vendored third-party code and test fixtures are",
+    "the legitimate cases; your own source is not."
+  ],
+  "allowPaths": [
+    "vendor/",
+    "test/fixtures/"
+  ]
+}
